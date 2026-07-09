@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLBB: Tense Arena (Primary 5)</title>
+    <style>
+        :root {
+            --ml-gold: #f3af42;
+            --ml-blue: #00d2ff;
+            --ml-dark: #0a0e17;
+            --ml-panel: rgba(14, 23, 39, 0.85);
+            --ml-border: #1e355e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--ml-dark);
+            color: #fff;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* MLBB UI Wrapper */
+        #game-container {
+            width: 100%;
+            max-width: 950px;
+            height: 100%;
+            max-height: 650px;
+            background: radial-gradient(circle at center, #162642 0%, #06090f 100%);
+            border: 3px solid var(--ml-border);
+            box-shadow: 0 0 30px rgba(0, 210, 255, 0.2);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            border-radius: 6px;
+        }
+
+        /* Top Bar Info */
+        .top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background: linear-gradient(180deg, rgba(20,35,60,0.8) 0%, rgba(6,9,15,0.8) 100%);
+            border-bottom: 2px solid var(--ml-gold);
+        }
+
+        .game-title {
+            color: var(--ml-gold);
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow: 0 0 8px rgba(243, 175, 66, 0.6);
+            font-size: 1.3rem;
+        }
+
+        .score-board {
+            font-size: 1.2rem;
+            color: var(--ml-blue);
+            font-weight: 800;
+        }
+
+        /* Main Battlefield Layout */
+        .battlefield {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1.21fr 1.5fr 1.21fr;
+            gap: 20px;
+            padding: 20px;
+            align-items: center;
+        }
+
+        /* Lanes (Choices) */
+        .lane {
+            height: 85%;
+            background: var(--ml-panel);
+            border: 2px solid var(--ml-border);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .lane.active-tilt {
+            border-color: var(--ml-gold);
+            box-shadow: 0 0 25px var(--ml-gold);
+            background: rgba(243, 175, 66, 0.2);
+            transform: scale(1.04);
+        }
+
+        .lane-title {
+            font-size: 1.1rem;
+            color: #a4b3cd;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .lane-value {
+            font-size: 1.6rem;
+            font-weight: 900;
+            color: #fff;
+            text-align: center;
+            padding: 0 15px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .left-lane { border-left: 6px solid var(--ml-blue); }
+        .right-lane { border-right: 6px solid #ff4a4a; }
+
+        /* Center Column Layout */
+        .center-hub {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            height: 100%;
+            justify-content: space-between;
+            padding: 10px 0;
+        }
+
+        /* ENLARGED CAMERA FRAME */
+        .camera-wrapper {
+            position: relative;
+            width: 300px;  /* Significantly larger size */
+            height: 225px; /* Keeps proper 4:3 camera aspect ratio */
+            border: 3px solid var(--ml-gold);
+            background: #000;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(243, 175, 66, 0.3);
+            overflow: hidden;
+        }
+
+        #webcam {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Mirror effect for natural tilting */
+        }
+
+        .question-box {
+            background: rgba(5, 10, 20, 0.95);
+            border: 2px solid var(--ml-border);
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            width: 100%;
+            box-shadow: inset 0 0 20px rgba(0,212,255,0.15);
+            min-height: 90px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .question-txt {
+            font-size: 1.35rem;
+            font-weight: 600;
+            line-height: 1.5;
+            color: #fff;
+        }
+
+        .question-txt b {
+            color: var(--ml-gold);
+            font-size: 1.45rem;
+            text-decoration: underline;
+        }
+
+        /* Tilt Balance UI Slider */
+        .tilt-bar-ui {
+            width: 100%;
+            height: 8px;
+            background: #111;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid #223550;
+        }
+        .tilt-progress {
+            position: absolute;
+            height: 100%;
+            width: 50%;
+            left: 25%;
+            background: var(--ml-blue);
+            transition: all 0.05s ease;
+        }
+
+        /* Full Screen Overlay Panels */
+        .screen-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(6, 9, 15, 0.96);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .ml-btn {
+            background: linear-gradient(180deg, #fce082 0%, #c69324 100%);
+            border: 2px solid #523e13;
+            color: #1a1103;
+            padding: 14px 40px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-top: 25px;
+            box-shadow: 0 4px 18px rgba(243, 175, 66, 0.4);
+            text-transform: uppercase;
+        }
+        .ml-btn:hover {
+            filter: brightness(1.15);
+        }
+
+        .hide { display: none !important; }
+
+        /* Win/Loss Screen Results */
+        .result-title {
+            font-size: 4rem;
+            font-weight: 900;
+            font-style: italic;
+            letter-spacing: 4px;
+            margin-bottom: 15px;
+        }
+        .victory {
+            color: #fff;
+            text-shadow: 0 0 25px #e2b037, 0 0 50px #b68412;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Top Stats HUD -->
+    <div class="top-header">
+        <div class="game-title">TENSE SHOWDOWN</div>
+        <div class="score-board">QUESTION: <span id="current-round">1</span>/6 | SCORE: <span id="score">0</span></div>
+    </div>
+
+    <!-- Main Game Field -->
+    <div class="battlefield">
+        <!-- Left Lane Choice -->
+        <div class="lane left-lane" id="lane-left">
+            <div class="lane-title">◀ TILT HEAD LEFT</div>
+            <div class="lane-value">SIMPLE PRESENT</div>
+        </div>
+
+        <!-- Center Column (Big Video & Question Box) -->
+        <div class="center-hub">
+            <!-- Big Video Display Box -->
+            <div class="camera-wrapper">
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="tracker-canvas" style="display:none;"></canvas>
+            </div>
+
+            <!-- Question Box -->
+            <div class="question-box">
+                <div class="question-txt" id="question-text">Assembling the Arena...</div>
+            </div>
+
+            <!-- Alignment HUD Status -->
+            <div style="width: 85%; text-align: center;">
+                <div style="font-size: 12px; color:#6b84a6; margin-bottom: 6px; font-weight: bold; letter-spacing: 1px;">HEAD TRACKING HARMONY</div>
+                <div class="tilt-bar-ui">
+                    <div class="tilt-progress" id="tilt-ui-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Lane Choice -->
+        <div class="lane right-lane" id="lane-right">
+            <div class="lane-title">TILT HEAD RIGHT ▶</div>
+            <div class="lane-value">SIMPLE PAST</div>
+        </div>
+    </div>
+
+    <!-- START MATCH OVERLAY LOBBY -->
+    <div class="screen-overlay" id="start-screen">
+        <h1 style="color: var(--ml-gold); font-size: 2.8rem; margin-bottom: 12px; letter-spacing: 2px; text-shadow: 0 0 10px rgba(243,175,66,0.3)">YEAR 5 TENSE ARENA</h1>
+        <p style="color: #a4b3cd; max-width: 550px; font-size: 1.05rem; line-height: 1.6;">
+            Look at the underlined verb in each question. Is it happening regularly right now (**Simple Present**) or did it already happen (**Simple Past**)? <br><br>Tilt your head completely left or right to make your move!
+        </p>
+        <button class="ml-btn" onclick="initGame()">Start Match</button>
+    </div>
+
+    <!-- END MATCH GAME OVER SCREEN -->
+    <div class="screen-overlay hide" id="end-screen">
+        <h1 class="result-title victory" id="result-status">VICTORY</h1>
+        <p style="font-size: 1.4rem; color: #a4b3cd;">Final Score: <span id="final-score" style="color:var(--ml-gold); font-weight:bold;">0</span> / 6</p>
+        <button class="ml-btn" onclick="location.reload()">Play Again</button>
+    </div>
+</div>
+
+<script>
+    // Year 5 Level Questions focusing on regular/irregular simple and past tenses
+    const questionsPool = [
+        { q: "Our teacher <b>bought</b> a new computer for the classroom yesterday.", a: "past" },
+        { q: "Sarah always <b>rides</b> her bicycle to school on sunny days.", a: "present" },
+        { q: "The birds <b>flew</b> high over the school playground this morning.", a: "past" },
+        { q: "They <b>walk</b> to the local park every single Saturday.", a: "present" },
+        { q: "He accidentally <b>dropped</b> his lunch box on the floor.", a: "past" },
+        { q: "My little brother <b>drinks</b> a warm cup of milk before bed.", a: "present" },
+        { q: "The kids <b>caught</b> three shiny fish in the river last weekend.", a: "past" },
+        { q: "We often <b>watch</b> scary movies during family night.", a: "present" },
+        { q: "She <b>wrote</b> a beautiful poem during her English class.", a: "past" },
+        { q: "The bright sun <b>shines</b> through my bedroom window every morning.", a: "present" }
+    ];
+
+    let activeDeck = [];
+    let currentIdx = 0;
+    let score = 0;
+    let tiltConfirmationTimer = null;
+    let selectedType = null; 
+
+    // Frame Capture Variables
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('tracker-canvas');
+    const ctx = canvas.getContext('2d');
+    let prevFrameData = null;
+    let currentTiltAmount = 0; 
+
+    async function initGame() {
+        document.getElementById('start-screen').classList.add('hide');
+        
+        // Setup Media Constraints
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+            video.srcObject = stream;
+            video.addEventListener('loadedmetadata', () => {
+                canvas.width = 160;
+                canvas.height = 120;
+                requestAnimationFrame(processVideoFrame);
+            });
+        } catch (err) {
+            alert("Camera access is needed for head tilt selection features. Please verify system permissions.");
+            return;
+        }
+
+        // Shuffle questions down to 6 rounds
+        activeDeck = [...questionsPool].sort(() => 0.5 - Math.random()).slice(0, 6);
+        currentIdx = 0;
+        score = 0;
+        
+        loadRound();
+    }
+
+    function loadRound() {
+        if (currentIdx >= activeDeck.length) {
+            endMatch();
+            return;
+        }
+
+        // Refresh UI Status Panels
+        document.getElementById('current-round').innerText = currentIdx + 1;
+        document.getElementById('score').innerText = score;
+        document.getElementById('question-text').innerHTML = activeDeck[currentIdx].q;
+        
+        document.getElementById('lane-left').classList.remove('active-tilt');
+        document.getElementById('lane-right').classList.remove('active-tilt');
+        selectedType = null;
+    }
+
+    // Computer Vision Tracker Engine
+    function processVideoFrame() {
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const currentFrame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            if (prevFrameData) {
+                let leftSideMotion = 0;
+                let rightSideMotion = 0;
+                const width = canvas.width;
+                const height = canvas.height;
+
+                // Scan central motion field clusters
+                for (let y = 20; y < height - 20; y += 2) {
+                    for (let x = 10; x < width - 10; x += 2) {
+                        const idx = (y * width + x) * 4;
+                        
+                        const currBrightness = (currentFrame.data[idx] + currentFrame.data[idx+1] + currentFrame.data[idx+2]) / 3;
+                        const prevBrightness = (prevFrameData.data[idx] + prevFrameData.data[idx+1] + prevFrameData.data[idx+2]) / 3;
+                        
+                        if (Math.abs(currBrightness - prevBrightness) > 35) { 
+                            // Mirrors matrix inversion to follow normal hand/face direction structures
+                            if (x < width / 2) {
+                                rightSideMotion++;
+                            } else {
+                                leftSideMotion++;
+                            }
+                        }
+                    }
+                }
+
+                let motionDifference = rightSideMotion - leftSideMotion;
+                if (Math.abs(motionDifference) > 15) {
+                    currentTiltAmount = (currentTiltAmount * 0.75) + (motionDifference * 0.25);
+                } else {
+                    currentTiltAmount *= 0.85; // Float smoothly back to balance center
+                }
+
+                interpretTilt(currentTiltAmount);
+            }
+
+            prevFrameData = currentFrame;
+        }
+        requestAnimationFrame(processVideoFrame);
+    }
+
+    // Process UI Shifts based on calculated head tilting mechanics
+    function interpretTilt(tiltValue) {
+        const uiFill = document.getElementById('tilt-ui-fill');
+        const leftLane = document.getElementById('lane-left');
+        const rightLane = document.getElementById('lane-right');
+
+        let percent = 50 + (tiltValue * 1.5);
+        percent = Math.max(5, Math.min(95, percent));
+        uiFill.style.left = Math.min(25, percent) + "%";
+        uiFill.style.width = Math.abs(percent - 50) + 25 + "%";
+
+        // Threshold Triggers
+        if (tiltValue < -35) {
+            if (selectedType !== 'present') {
+                selectedType = 'present';
+                leftLane.classList.add('active-tilt');
+                rightLane.classList.remove('active-tilt');
+                startConfirmation('present');
+            }
+        } else if (tiltValue > 35) {
+            if (selectedType !== 'past') {
+                selectedType = 'past';
+                rightLane.classList.add('active-tilt');
+                leftLane.classList.remove('active-tilt');
+                startConfirmation('past');
+            }
+        } else {
+            if (selectedType !== null) {
+                selectedType = null;
+                leftLane.classList.remove('active-tilt');
+                rightLane.classList.remove('active-tilt');
+                clearTimeout(tiltConfirmationTimer);
+            }
+        }
+    }
+
+    // Require holding head in place for 750 milliseconds to confirm selection
+    function startConfirmation(choice) {
+        clearTimeout(tiltConfirmationTimer);
+        tiltConfirmationTimer = setTimeout(() => {
+            if (selectedType === choice) {
+                evaluateAnswer(choice);
+            }
+        }, 750);
+    }
+
+    function evaluateAnswer(userAnswer) {
+        clearTimeout(tiltConfirmationTimer);
+        
+        const correctAnswer = activeDeck[currentIdx].a;
+        if (userAnswer === correctAnswer) {
+            score++;
+        }
+
+        currentIdx++;
+        selectedType = null;
+        
+        // Small delay so user can return head to middle before next round displays
+        setTimeout(loadRound, 1400);
+    }
+
+    function endMatch() {
+        document.getElementById('end-screen').classList.remove('hide');
+        document.getElementById('final-score').innerText = score;
+        
+        const status = document.getElementById('result-status');
+        if (score >= 4) {
+            status.innerText = "VICTORY";
+            status.className = "result-title victory";
+            status.style.color = "";
+            status.style.textShadow = "";
+        } else {
+            status.innerText = "DEFEAT";
+            status.className = "result-title";
+            status.style.color = "#ff4a4a";
+            status.style.textShadow = "0 0 25px #ff4a4a";
+        }
+    }
+</script>
+</body>
+</html>
